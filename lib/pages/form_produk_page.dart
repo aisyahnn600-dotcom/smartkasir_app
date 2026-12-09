@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 
 class FormProdukPage extends StatefulWidget {
   final Produk? produk;
@@ -29,12 +32,9 @@ class _FormProdukPageState extends State<FormProdukPage> {
   final List<String> _kategoriList = ['Makanan', 'Minuman', 'Snack', 'Lainnya'];
 
   bool _sedangMenyimpan = false;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  final ImagePicker _imagePicker = ImagePicker();
+  String _gambarUrl =
+      'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500';
 
   bool get _isEditMode => widget.produk != null;
 
@@ -54,9 +54,44 @@ class _FormProdukPageState extends State<FormProdukPage> {
       _hargaJualController.text = p.hargaJual.toInt().toString();
       _stokController.text = p.stok.toString();
       _diskonController.text = p.diskonPersen.toString();
+      _gambarUrl = p.gambarUrl;
     } else {
       _kodeController.text =
           'PRD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+    }
+  }
+
+  Future<void> _ambilFotoProduk(ImageSource source) async {
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 480,
+        maxHeight: 480,
+        imageQuality: 75,
+      );
+      if (pickedFile == null) return;
+
+      final bytes = await pickedFile.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _gambarUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto produk berhasil diambil dan dikompresi!'),
+          backgroundColor: Color(0xFF1E3A8A),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengambil foto: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -91,7 +126,7 @@ class _FormProdukPageState extends State<FormProdukPage> {
         hargaBeli: beli,
         hargaJual: jual,
         stok: stok,
-        gambarUrl: _isEditMode ? widget.produk!.gambarUrl : 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500',
+        gambarUrl: _gambarUrl,
         diskonPersen: diskon,
       );
 
@@ -180,7 +215,85 @@ class _FormProdukPageState extends State<FormProdukPage> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.camera_alt_outlined,
+                          size: 18,
+                          color: Color(0xFF1E3A8A),
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Foto Visual Produk (Kamera / Galeri)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: Color(0xFF1E3A8A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: ThermalReceiptHelper.buildProductImage(
+                        _gambarUrl,
+                        height: 145,
+                        width: double.infinity,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.photo_camera, size: 18),
+                            label: const Text(
+                              'Kamera',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            onPressed: () =>
+                                _ambilFotoProduk(ImageSource.camera),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            icon: const Icon(
+                              Icons.photo_library_outlined,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Galeri Foto',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1E3A8A),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () =>
+                                _ambilFotoProduk(ImageSource.gallery),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
 
               // 1. INPUT KODE PRODUK
               TextFormField(
@@ -223,7 +336,7 @@ class _FormProdukPageState extends State<FormProdukPage> {
 
               // 3. DROPDOWN KATEGORI PRODUK
               DropdownButtonFormField<String>(
-                value: _kategoriTerpilih,
+                initialValue: _kategoriTerpilih,
                 decoration: InputDecoration(
                   labelText: 'Kelompok Kategori',
                   prefixIcon: const Icon(Icons.category_outlined),

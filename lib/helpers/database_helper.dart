@@ -673,6 +673,28 @@ class DatabaseHelper {
     return {'total_omzet': 0.0, 'total_transaksi': 0, 'total_item_terjual': 0};
   }
 
+  // [BARU MINGGU 15]: Analitik produk terlaris dari detail transaksi
+  Future<List<Map<String, dynamic>>> getTopProdukTerlaris({
+    int limit = 5,
+  }) async {
+    final db = await instance.database;
+    final result = await db.rawQuery(
+      '''
+      SELECT
+        id_produk,
+        nama_produk,
+        COALESCE(SUM(jumlah_qty), 0) AS total_qty,
+        COALESCE(SUM(subtotal), 0) AS total_omzet
+      FROM detail_transaksi
+      GROUP BY id_produk, nama_produk
+      ORDER BY total_qty DESC, total_omzet DESC
+      LIMIT ?
+      ''',
+      [limit],
+    );
+    return result;
+  }
+
   // GENERATE NOMOR FAKTUR OTOMATIS
   Future<String> generateNomorFaktur() async {
     final db = await instance.database;

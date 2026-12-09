@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/produk.dart';
 import '../models/pelanggan.dart';
 import '../models/cart_item.dart';
@@ -520,6 +521,18 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                               ),
 
                               const SizedBox(height: 8),
+
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: ThermalReceiptHelper.buildProductImage(
+                                  p.gambarUrl,
+                                  height: 48,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+
+                              const SizedBox(height: 6),
 
                               Text(
                                 p.nama,
@@ -1234,6 +1247,21 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
             ),
 
             actions: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: const Text('Struk Thermal 58mm'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1E3A8A),
+                  side: const BorderSide(color: Color(0xFF1E3A8A)),
+                ),
+                onPressed: () {
+                  ThermalReceiptHelper.showThermalPreviewDialog(
+                    context,
+                    transaksi: trx,
+                    details: details,
+                  );
+                },
+              ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1E3A8A),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/produk.dart';
 
 // ==========================================
@@ -277,27 +278,12 @@ class _DashboardPageState extends State<DashboardPage> {
             width: 65,
             height: 65,
 
-            child: produk.gambarUrl.isNotEmpty
-                ? Image.network(
-                    produk.gambarUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) {
-                      return Container(
-                        color: Colors.blue.shade50,
-                        child: const Icon(
-                          Icons.image_not_supported,
-                          color: Color(0xFF1E3A8A),
-                        ),
-                      );
-                    },
-                  )
-                : Container(
-                    color: Colors.blue.shade50,
-                    child: const Icon(
-                      Icons.inventory_2,
-                      color: Color(0xFF1E3A8A),
-                    ),
-                  ),
+            child: ThermalReceiptHelper.buildProductImage(
+              produk.gambarUrl,
+              height: 65,
+              width: 65,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
 

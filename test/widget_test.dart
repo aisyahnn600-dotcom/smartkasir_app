@@ -13,7 +13,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Memulai dalam 3...'),
+      find.text('Memulai dalam 10...'),
       findsOneWidget,
     );
   });

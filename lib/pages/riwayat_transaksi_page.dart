@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/transaksi.dart';
 
 class RiwayatTransaksiPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
   // Future daftar transaksi dan ringkasan omzet
   late Future<List<Transaksi>> _transaksiFuture;
   late Future<Map<String, dynamic>> _omzetFuture;
+  late Future<List<Map<String, dynamic>>> _topProdukFuture;
 
   @override
   void initState() {
@@ -30,6 +32,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
     _transaksiFuture = DatabaseHelper.instance.getAllTransaksi();
 
     _omzetFuture = DatabaseHelper.instance.getRingkasanOmzetHariIni();
+    _topProdukFuture = DatabaseHelper.instance.getTopProdukTerlaris(limit: 5);
   }
 
   // Memuat ulang data transaksi dan omzet hari ini
@@ -38,6 +41,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
       _transaksiFuture = DatabaseHelper.instance.getAllTransaksi();
 
       _omzetFuture = DatabaseHelper.instance.getRingkasanOmzetHariIni();
+      _topProdukFuture = DatabaseHelper.instance.getTopProdukTerlaris(limit: 5);
     });
   }
 
@@ -212,6 +216,22 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Tutup'),
             ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.print_outlined, size: 16),
+              label: const Text('Struk Thermal 58mm'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ThermalReceiptHelper.showThermalPreviewDialog(
+                  context,
+                  transaksi: trx,
+                  details: details,
+                );
+              },
+            ),
           ],
         );
       },
@@ -239,6 +259,18 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
         centerTitle: true,
 
         actions: [
+          IconButton(
+            icon: const Icon(Icons.table_view),
+            tooltip: 'Ekspor Rekap CSV',
+            onPressed: () async {
+              final listTrx = await _transaksiFuture;
+              if (!context.mounted) return;
+              await ThermalReceiptHelper.showCsvExportDialog(
+                context,
+                listTransaksi: listTrx,
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Segarkan Laporan',
@@ -405,6 +437,130 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
                 },
               ),
 
+              const SizedBox(height: 20),
+
+              const Row(
+                children: [
+                  Icon(
+                    Icons.trending_up,
+                    color: Color(0xFF1E3A8A),
+                    size: 20,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Analitik Top Produk Terlaris',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E3A8A),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _topProdukFuture,
+                builder: (context, snapshot) {
+                  final topList = snapshot.data ?? [];
+                  if (topList.isEmpty) {
+                    return Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: Colors.grey.shade200),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Text(
+                          'Belum ada data analitik produk terjual.',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Card(
+                    elevation: 1,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: List.generate(topList.length, (index) {
+                          final row = topList[index];
+                          final nama =
+                              row['nama_produk']?.toString() ?? 'Produk';
+                          final totalQty =
+                              (row['total_qty'] as num?)?.toInt() ?? 0;
+                          final totalOmzet =
+                              (row['total_omzet'] as num?)?.toDouble() ??
+                              0.0;
+
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: index == 0
+                                      ? const Color(0xFFFBBF24)
+                                      : const Color(
+                                          0xFF1E3A8A,
+                                        ).withValues(alpha: 0.1),
+                                  child: Text(
+                                    '#${index + 1}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: index == 0
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFF1E3A8A),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        nama,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Terjual: $totalQty Pcs',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  _currency.format(totalOmzet),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1E3A8A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 20),
 
               // ==================================
